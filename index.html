@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>每日精選新聞與知識 | TONY STUDIO</title>
+    
+    <!-- 引入 Tailwind CSS (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 引入 Lucide Icons (CDN) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- 引入 Google Fonts (Noto Sans TC) -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+    <!-- 自定義樣式與 Tailwind 配置 -->
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+        }
+        /* 淡入動畫 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+        /* 載入旋轉動畫 */
+        .loading-spin {
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        /* 自定義捲軸 */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* 聊天視窗動畫 */
+        .chat-enter {
+            animation: chatPop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes chatPop {
+            0% { opacity: 0; transform: scale(0.8) translateY(20px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        /* AI 回答內容樣式優化 */
+        .ai-response-content ul {
+            list-style-type: disc;
+            padding-left: 1.25rem;
+            margin-top: 0.5rem;
+            margin-bottom: 0.5rem;
+        }
+        .ai-response-content li {
+            margin-bottom: 0.25rem;
+        }
+        .ai-response-content p {
+            margin-bottom: 0.5rem;
+        }
+        .ai-response-content strong {
+            color: #0369a1; /* Sky-700 */
+            font-weight: 700;
+        }
+        /* Action Buttons in Chat/Advice */
+        .action-btn-group {
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        .chat-message-group:hover .action-btn-group,
+        .advice-block:hover .action-btn-group {
+            opacity: 1;
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        slate: {
+                            50: '#f8fafc',
+                            100: '#f1f5f9',
+                            200: '#e2e8f0',
+                            300: '#cbd5e1',
+                            400: '#94a3b8',
+                            500: '#64748b',
+                            600: '#475569',
+                            700: '#334155',
+                            800: '#1e293b',
+                            900: '#0f172a',
+                        },
+                        sky: {
+                            50: '#f0f9ff',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col relative">
+
+    <!-- API Key Modal (初始隱藏) -->
+    <div id="apiKeyModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 animate-fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-bold text-slate-800 flex items-center">
+                    <i data-lucide="settings" class="w-5 h-5 mr-2 text-slate-600"></i> 設定 API Key
+                </h2>
+            </div>
+            <p class="text-slate-600 text-sm mb-4">
+                請輸入您的 Google Gemini API Key 以啟動核心分析引擎 (Model: gemini-2.5-flash)。金鑰僅儲存於您的瀏覽器中。
+            </p>
+            <input type="password" id="inputApiKey" placeholder="Paste your Gemini API Key here..." 
+                class="w-full p-3 border border-slate-300 rounded-lg mb-4 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition-all">
+            <div class="flex justify-end space-x-3">
+                <button id="btnCancelKey" class="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg text-sm font-medium transition-colors">取消</button>
+                <button id="btnSaveKey" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-sm font-medium transition-colors shadow-md">儲存並啟動</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header (Modified: Dark Mode) -->
+    <header class="bg-slate-900 border-b border-slate-800 sticky top-0 z-40 shadow-md h-16">
+        <div class="container mx-auto px-4 h-full flex items-center justify-between">
+            <div id="headerLogo" class="flex items-center space-x-3 cursor-pointer hover:opacity-80 transition-opacity" title="回到首頁">
+                <!-- Logo modified to fill the circle -->
+                <div class="bg-white rounded-full w-8 h-8 overflow-hidden flex items-center justify-center">
+                    <img src="https://i.postimg.cc/fT2sQW09/1.png" alt="Logo" class="w-full h-full object-cover">
+                </div>
+                <h1 class="text-xl font-bold text-white tracking-tight hidden md:block">每日精選新聞與知識</h1>
+            </div>
+            
+            <div class="flex items-center space-x-4">
+                <!-- Saved Articles Button (Dark Mode Style) -->
+                <button id="btnShowSaved" class="flex items-center text-slate-300 hover:text-white hover:bg-slate-800 transition-all text-sm font-medium mr-2 px-3 py-1.5 rounded-lg border border-slate-700">
+                    <i data-lucide="bookmark" class="w-4 h-4 mr-1"></i>
+                    <span class="hidden sm:inline btn-text">我的收藏與筆記</span>
+                    <span id="savedCountBadge" class="ml-1 bg-sky-600 text-white text-xs px-1.5 rounded-full hidden">0</span>
+                </button>
+
+                <!-- Refresh Button (Dark Mode Style) -->
+                <button id="btnRefresh" class="flex items-center text-slate-300 hover:text-white transition-colors text-sm" disabled>
+                    <i data-lucide="refresh-cw" class="w-4 h-4 mr-1"></i>
+                    <span class="hidden sm:inline ml-1" id="refreshText">Refresh</span>
+                </button>
+                <!-- Settings Button (Dark Mode Style) -->
+                <button id="btnSettings" class="text-slate-400 hover:text-white transition-colors" title="設定 API Key">
+                    <i data-lucide="settings" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-8 flex-grow">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- Left Column: Feed (8 cols) -->
+            <div class="lg:col-span-8">
+                
+                <!-- View Mode Title (Dynamic) -->
+                <div id="viewModeHeader" class="mb-6 flex items-center justify-between">
+                    <h2 class="text-2xl font-bold text-slate-800 flex items-center" id="mainTitle">
+                        <i data-lucide="book-open" class="w-6 h-6 mr-2 text-sky-600"></i> 今日重點摘要 (15篇)
+                    </h2>
+                    <span class="text-sm text-slate-500 bg-slate-100 px-3 py-1 rounded-full" id="currentDate"></span>
+                </div>
+
+                <!-- Saved View Tabs (Hidden by default) -->
+                <div id="savedTabs" class="hidden mb-6 border-b border-slate-200">
+                    <button class="px-4 py-2 text-sm font-medium text-sky-600 border-b-2 border-sky-600 focus:outline-none transition-colors" id="tabArticles">文章收藏</button>
+                    <button class="px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-700 focus:outline-none transition-colors" id="tabNotes">知識筆記</button>
+                </div>
+
+                <!-- M3.0 Daily Quote Section (Always shows fresh content) -->
+                <div id="quoteContainer" class="bg-gradient-to-r from-slate-800 to-slate-900 rounded-xl p-6 text-white shadow-lg mb-8 relative overflow-hidden min-h-[160px] flex flex-col justify-center">
+                    <div class="absolute top-0 right-0 p-4 opacity-10">
+                        <i data-lucide="award" class="w-24 h-24"></i>
+                    </div>
+                    <div class="absolute top-2 right-2">
+                        <button id="btnRefreshQuote" class="text-slate-500 hover:text-white transition-colors p-1" title="換一句金句">
+                            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    <h3 class="text-xs font-bold text-sky-400 uppercase tracking-widest mb-2">Daily Wisdom</h3>
+                    <div id="quoteContent">
+                        <p class="text-slate-400 text-sm animate-pulse">正在為您擷取今日智慧...</p>
+                    </div>
+                </div>
+
+                <!-- Feed Container (M1.0) -->
+                <div id="feedContainer" class="space-y-6">
+                    <!-- JS will inject articles or empty state here -->
+                </div>
+            </div>
+
+            <!-- Right Column: Sidebar (4 cols) -->
+            <div class="lg:col-span-4 space-y-6">
+                <!-- Creator Profile -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 sticky top-24 z-30">
+                    <div class="flex flex-col items-center text-center">
+                        <div class="w-24 h-24 rounded-full overflow-hidden border-4 border-slate-100 mb-4 shadow-inner relative">
+                            <img src="https://i.postimg.cc/Gh8Zt7SX/S_56844323.jpg" alt="Tony 楊文澤" class="w-full h-full object-cover">
+                        </div>
+                        <h3 class="text-lg font-bold text-slate-800">TONY 楊文澤 老師</h3>
+                        <p class="text-xs text-sky-600 font-medium mb-3 uppercase tracking-wide">AI 導師 | 數位行銷顧問 | 大學講師</p>
+                        
+                        <div class="text-sm text-slate-600 leading-relaxed text-left w-full bg-slate-50 p-3 rounded-lg">
+                            <p class="mb-2">擁有設計、行銷、商業、創業的實務經驗，曾任上市公司發言人 14 年。</p>
+                            <p>致力於將新科技轉化為實用的教學框架，協助專業人士在 AI 時代保持競爭力。</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- C2.0 Fortune & Calendar -->
+                <div id="fortuneCard" class="bg-white rounded-xl border border-purple-100 shadow-sm overflow-hidden">
+                     <div class="bg-gradient-to-r from-purple-50 to-indigo-50 px-4 py-3 border-b border-purple-100 flex items-center">
+                        <i data-lucide="moon" class="w-4 h-4 mr-2 text-purple-600"></i>
+                        <h4 class="font-bold text-purple-800 text-sm">每日運勢 & 農民曆</h4>
+                     </div>
+                     <div class="p-4" id="fortuneContent">
+                         <p class="text-xs text-slate-400 animate-pulse">正在讀取星象數據...</p>
+                     </div>
+                </div>
+
+                <!-- C1.0 Health Tip -->
+                <div id="healthCard" class="bg-white rounded-xl border border-emerald-100 shadow-sm overflow-hidden">
+                    <div class="bg-gradient-to-r from-emerald-50 to-green-50 px-4 py-3 border-b border-emerald-100 flex items-center">
+                        <i data-lucide="zap" class="w-4 h-4 mr-2 text-emerald-600"></i>
+                        <h4 class="font-bold text-emerald-800 text-sm">健康與生活建議</h4>
+                    </div>
+                    <div class="p-4" id="healthContent">
+                        <p class="text-xs text-slate-400 animate-pulse">正在分析健康趨勢...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Chat Widget (Floating) -->
+    <div id="chatWidgetContainer" class="fixed bottom-6 right-6 z-50 flex flex-col items-end">
+        <!-- Chat Box (Hidden by default) -->
+        <div id="chatBox" class="bg-white w-80 md:w-96 rounded-xl shadow-2xl border border-slate-200 mb-4 hidden flex-col overflow-hidden chat-enter origin-bottom-right" style="height: 500px; max-height: 80vh;">
+            <div class="bg-slate-800 text-white p-4 flex justify-between items-center">
+                <div class="flex items-center">
+                    <div class="w-8 h-8 rounded-full bg-slate-600 flex items-center justify-center mr-2 border border-slate-500">
+                        <i data-lucide="bot" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-sm">TONY AI 助手</h4>
+                        <span class="text-xs text-slate-300 flex items-center"><span class="w-2 h-2 bg-green-400 rounded-full mr-1"></span> Online</span>
+                    </div>
+                </div>
+                <button id="closeChatBtn" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            
+            <div id="chatMessages" class="flex-grow overflow-y-auto p-4 bg-slate-50 space-y-3 custom-scrollbar">
+                <div class="flex items-start">
+                    <div class="bg-slate-200 p-3 rounded-lg rounded-tl-none text-sm text-slate-700 max-w-[85%]">
+                        你好！我是 TONY AI 助手。我已經閱讀了今日的所有新聞，請問有什麼我可以幫您分析的嗎？
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-3 bg-white border-t border-slate-200">
+                <form id="chatForm" class="flex items-center space-x-2">
+                    <input type="text" id="chatInput" placeholder="輸入問題..." class="flex-grow p-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-sky-500 transition-colors">
+                    <button type="submit" class="bg-sky-600 hover:bg-sky-700 text-white p-2 rounded-lg transition-colors flex-shrink-0">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- FAB Button -->
+        <button id="toggleChatBtn" class="bg-sky-600 hover:bg-sky-700 text-white p-4 rounded-full shadow-lg transition-all transform hover:scale-105 flex items-center justify-center">
+            <i data-lucide="message-square" class="w-6 h-6"></i>
+        </button>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-6 mt-12">
+        <div class="container mx-auto px-4 text-center">
+            <p class="text-xs text-slate-500">
+                © 2026 TONY STUDIO. 本教材由 TONY STUDIO 楊文澤顧問設計. All Rights Reserved.
+            </p>
+        </div>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- 設定與常數 ---
+        const MODEL_ID = 'gemini-2.5-flash'; 
+        const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_ID}:generateContent`;
+
+        // --- 狀態管理 (State) ---
+        const state = {
+            apiKey: '',
+            data: null, // 今日生成的資料
+            loading: false,
+            savedArticles: [], // 收藏的文章
+            savedNotes: [],    // 收藏的知識/回答
+            viewMode: 'feed', // 'feed' or 'saved'
+            savedTab: 'articles', // 'articles' or 'notes'
+            chatHistory: [],
+            isChatOpen: false
+        };
+
+        // --- DOM 元素參照 ---
+        const dom = {
+            headerLogo: document.getElementById('headerLogo'), // New
+            apiKeyModal: document.getElementById('apiKeyModal'),
+            inputApiKey: document.getElementById('inputApiKey'),
+            btnSaveKey: document.getElementById('btnSaveKey'),
+            btnCancelKey: document.getElementById('btnCancelKey'),
+            btnSettings: document.getElementById('btnSettings'),
+            btnRefresh: document.getElementById('btnRefresh'),
+            btnRefreshQuote: document.getElementById('btnRefreshQuote'),
+            btnShowSaved: document.getElementById('btnShowSaved'),
+            savedCountBadge: document.getElementById('savedCountBadge'),
+            refreshText: document.getElementById('refreshText'),
+            feedContainer: document.getElementById('feedContainer'),
+            quoteContainer: document.getElementById('quoteContainer'),
+            quoteContent: document.getElementById('quoteContent'),
+            fortuneContent: document.getElementById('fortuneContent'),
+            healthContent: document.getElementById('healthContent'),
+            currentDate: document.getElementById('currentDate'),
+            mainTitle: document.getElementById('mainTitle'),
+            viewModeHeader: document.getElementById('viewModeHeader'),
+            savedTabs: document.getElementById('savedTabs'),
+            tabArticles: document.getElementById('tabArticles'),
+            tabNotes: document.getElementById('tabNotes'),
+            // Chat
+            chatWidgetContainer: document.getElementById('chatWidgetContainer'),
+            chatBox: document.getElementById('chatBox'),
+            toggleChatBtn: document.getElementById('toggleChatBtn'),
+            closeChatBtn: document.getElementById('closeChatBtn'),
+            chatMessages: document.getElementById('chatMessages'),
+            chatForm: document.getElementById('chatForm'),
+            chatInput: document.getElementById('chatInput')
+        };
+
+        // --- 初始化 ---
+
+        function init() {
+            dom.currentDate.textContent = new Date().toLocaleDateString();
+            
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+            else setTimeout(() => { if(typeof lucide !== 'undefined') lucide.createIcons(); }, 500);
+
+            // 1. 載入 API Key
+            const storedKey = localStorage.getItem('tony_gemini_api_key');
+            if (storedKey) state.apiKey = storedKey;
+            else toggleModal(true);
+
+            // 2. 載入收藏
+            const saved = localStorage.getItem('tony_saved_articles');
+            if (saved) state.savedArticles = JSON.parse(saved);
+            
+            const savedNotes = localStorage.getItem('tony_saved_notes');
+            if (savedNotes) state.savedNotes = JSON.parse(savedNotes);
+            
+            updateSavedBadge();
+
+            // 3. 永遠獲取新的金句 (Fresh Quote) - 獨立請求
+            if (state.apiKey) fetchQuote();
+
+            // 4. 載入新聞 (Cache Logic)
+            const cachedDataStr = localStorage.getItem('tony_daily_cache');
+            const cachedDate = localStorage.getItem('tony_daily_date');
+            // 使用本地日期字串比對，解決時區問題
+            const todayStr = new Date().toLocaleDateString('zh-TW');
+
+            if (storedKey && cachedDataStr && cachedDate === todayStr) {
+                console.log("Loading news from cache...");
+                state.data = JSON.parse(cachedDataStr);
+                renderAllButQuote(); // 渲染除了金句以外的所有內容
+            } else if (storedKey) {
+                generateDailyContent(); 
+            } else {
+                renderEmptyState();
+            }
+        }
+
+        // --- API: Quote (Independent) ---
+        async function fetchQuote() {
+            if (!state.apiKey) return;
+            const prompt = `Generate 1 unique, profound, non-cliché daily wisdom quote (English + Traditional Chinese translation). Return JSON: {"en": "...", "zh": "..."}.`;
+            
+            try {
+                const response = await fetch(`${API_URL}?key=${state.apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig: { responseMimeType: "application/json" }
+                    })
+                });
+                const data = await response.json();
+                const quote = JSON.parse(data.candidates[0].content.parts[0].text);
+                renderQuote(quote);
+            } catch (e) {
+                console.error("Quote error", e);
+                // Fallback
+                renderQuote({en: "Innovation distinguishes between a leader and a follower.", zh: "創新是區分領袖與跟隨者的關鍵。"});
+            }
+        }
+
+        // --- API: Main Content ---
+        async function fetchContentFromGemini() {
+            const todayDate = new Date().toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric' });
+            
+            // Modified prompt for Detailed Summary
+            const prompt = `
+                Role: Senior Executive News Curator for Tony Studio.
+                Task: Generate a comprehensive daily briefing JSON object.
+                Language: Traditional Chinese (zh-TW).
+                Current Date: ${todayDate} (Use this for Lunar Calendar).
+                
+                Requirements:
+                1. **M1.0 News Feed**: 15 distinct articles (5 AI, 5 MarTech, 5 Finance).
+                   - **IMPORTANT**: For 'url', provide the Real URL of the article if known, or the Homepage URL of the source. Do not use 'google.com' unless necessary.
+                   - 'source': Media name (e.g. TechCrunch).
+                   - 'time': e.g., '2 hours ago'.
+                   - 'summary': Detailed executive summary (approx 200 words). Include key facts, figures, and specific details.
+                
+                2. **C1.0 Health**: 3 tips (Diet, Exercise, Mental) + Recipe.
+                3. **C2.0 Fortune**: Accurate Lunar Date for ${todayDate}.
+                   - 'goodFor': What is auspicious (宜) today?
+                   - 'badFor': What is inauspicious (不宜/忌) today?
+
+                STRICT JSON OUTPUT:
+                {
+                  "news": [
+                    {
+                      "id": "uuid",
+                      "category": "Category",
+                      "title": "Headline",
+                      "source": "Source",
+                      "url": "https://...",
+                      "time": "Time",
+                      "summary": "Detailed Summary...",
+                      "insight": "Insight",
+                      "credibility": "High"
+                    }
+                  ],
+                  "health": { "tips": ["...", "...", "..."], "recipeName": "...", "recipeDesc": "..." },
+                  "fortune": { "lunarDate": "...", "goodFor": "...", "badFor": "...", "horoscope": "..." }
+                }
+            `;
+
+            try {
+                const response = await fetch(`${API_URL}?key=${state.apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig: { responseMimeType: "application/json" }
+                    })
+                });
+
+                if (!response.ok) throw new Error(`API Error: ${response.status}`);
+                const data = await response.json();
+                return JSON.parse(data.candidates[0].content.parts[0].text);
+            } catch (error) {
+                console.error(error);
+                alert(`API 連線失敗。`);
+                return null;
+            }
+        }
+
+        async function generateDailyContent() {
+            if (!state.apiKey) return;
+            state.loading = true;
+            updateRefreshButtonState();
+            renderSkeleton(); 
+            
+            // 同時更新金句
+            fetchQuote();
+
+            try {
+                const data = await fetchContentFromGemini();
+                if (data) {
+                    state.data = data;
+                    // Cache with local date string
+                    localStorage.setItem('tony_daily_cache', JSON.stringify(data));
+                    localStorage.setItem('tony_daily_date', new Date().toLocaleDateString('zh-TW'));
+                    renderAllButQuote();
+                }
+            } catch (e) { console.error(e); } 
+            finally {
+                state.loading = false;
+                updateRefreshButtonState();
+            }
+        }
+
+        // --- Rendering ---
+
+        function renderQuote(quoteData) {
+            dom.quoteContent.innerHTML = `
+                <p class="text-xl md:text-2xl font-serif italic mb-3 leading-relaxed relative z-10">"${quoteData.en}"</p>
+                <p class="text-slate-300 text-sm font-light relative z-10">— ${quoteData.zh}</p>
+            `;
+        }
+
+        function renderAllButQuote() {
+            if (!state.data) return;
+            renderExtras(state.data.health, state.data.fortune);
+            if (state.viewMode === 'feed') renderNewsFeed();
+        }
+
+        function renderNewsFeed() {
+            dom.feedContainer.innerHTML = '';
+            if (!state.data?.news?.length) {
+                dom.feedContainer.innerHTML = '<p class="text-center text-slate-500">無法生成新聞內容，請重試。</p>';
+                return;
+            }
+            renderArticleList(state.data.news, dom.feedContainer);
+        }
+
+        function renderArticleList(articles, container) {
+            articles.forEach(article => {
+                const credibilityClass = getCredibilityClass(article.credibility);
+                const isBookmarked = state.savedArticles.some(a => a.id === article.id);
+                const bookmarkIconClass = isBookmarked ? "fill-current text-sky-600" : "text-slate-400 hover:text-sky-600";
+                
+                const linkUrl = article.url && article.url.startsWith('http') ? article.url : `https://www.google.com/search?q=${encodeURIComponent(article.title + ' ' + article.source)}`;
+
+                const html = `
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden hover:shadow-md transition-shadow duration-300 animate-fade-in flex flex-col article-card" data-id="${article.id}">
+                    <div class="p-5 flex-grow">
+                        <div class="flex justify-between items-start mb-3">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-800">${article.category}</span>
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${credibilityClass}">信譽: ${article.credibility}</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-slate-800 mb-2 leading-tight">${article.title}</h3>
+                        
+                        <!-- Modified: Distinct Read Full Button -->
+                        <div class="flex items-center text-sm text-slate-500 mb-4 space-x-3">
+                            <a href="${linkUrl}" target="_blank" class="flex items-center px-3 py-1 bg-sky-50 text-sky-700 rounded-full hover:bg-sky-100 hover:text-sky-800 transition-colors text-xs font-bold border border-sky-200">
+                                <i data-lucide="link" class="w-3 h-3 mr-1"></i> 閱讀原文 (${article.source})
+                            </a>
+                            <span>•</span>
+                            <span>${article.time}</span>
+                        </div>
+
+                        <div class="bg-slate-50 p-4 rounded-lg mb-4 border-l-4 border-slate-400">
+                            <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1 flex items-center"><i data-lucide="zap" class="w-3 h-3 mr-1 text-yellow-500"></i> AI 深度摘要</h4>
+                            <p class="text-slate-700 text-sm leading-relaxed text-justify">${article.summary}</p>
+                        </div>
+                        <div class="mt-4">
+                            <div class="flex space-x-3">
+                                <button class="btn-toggle-insight flex items-center text-sky-700 font-semibold text-sm hover:text-sky-800 focus:outline-none" data-id="${article.id}">
+                                    <i data-lucide="chevron-down" class="w-4 h-4 mr-1"></i> 宏觀影響分析
+                                </button>
+                                <button class="btn-strategy-advice flex items-center text-indigo-600 font-semibold text-sm hover:text-indigo-800 focus:outline-none" 
+                                        data-title="${article.title}" data-summary="${article.summary}">
+                                    <i data-lucide="sparkles" class="w-3 h-3 mr-1"></i> 策略建議
+                                </button>
+                            </div>
+                            <div id="insight-${article.id}" class="hidden mt-3 p-4 bg-sky-50 rounded-lg text-slate-700 text-sm leading-relaxed border border-sky-100 animate-fade-in"><p>${article.insight}</p></div>
+                        </div>
+                    </div>
+                    <div class="bg-slate-50 px-5 py-3 border-t border-slate-100 flex justify-between items-center">
+                        <button class="btn-bookmark ${bookmarkIconClass} transition-colors p-1" data-id="${article.id}" title="收藏文章"><i data-lucide="bookmark" class="w-5 h-5"></i></button>
+                        <button class="btn-export flex items-center px-3 py-1.5 bg-white border border-slate-300 rounded text-slate-700 text-xs font-medium hover:bg-slate-50 hover:text-slate-900 transition-all shadow-sm" data-id="${article.id}"><i data-lucide="download" class="w-3 h-3 mr-1.5"></i> 匯出 DOCX</button>
+                    </div>
+                </div>`;
+                container.insertAdjacentHTML('beforeend', html);
+            });
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+
+        function renderExtras(health, fortune) {
+            if (fortune) {
+                dom.fortuneContent.innerHTML = `
+                    <div class="mb-3 pb-3 border-b border-slate-100">
+                        <span class="text-xs font-bold text-slate-500 uppercase">農民曆</span>
+                        <p class="text-sm text-slate-700 font-medium">${fortune.lunarDate}</p>
+                        <div class="mt-2 space-y-1">
+                            <p class="text-sm text-emerald-700 flex items-start"><span class="font-bold mr-1">宜:</span> ${fortune.goodFor}</p>
+                            <p class="text-sm text-red-700 flex items-start"><span class="font-bold mr-1">忌:</span> ${fortune.badFor || '諸事不宜'}</p>
+                        </div>
+                    </div>
+                    <div><span class="text-xs font-bold text-slate-500 uppercase">今日運勢</span><p class="text-sm text-slate-700 mt-1">${fortune.horoscope}</p></div>
+                `;
+            }
+            if (health) {
+                const tips = health.tips || [health.tip];
+                dom.healthContent.innerHTML = `
+                    <div class="mb-4"><h5 class="text-xs font-bold text-emerald-700 mb-2 uppercase">健康生活建議</h5>
+                    <ul class="text-sm text-slate-700 leading-relaxed list-disc pl-4 space-y-1">${tips.map(t => `<li>${t}</li>`).join('')}</ul></div>
+                    <div class="bg-emerald-50 p-2 rounded border border-emerald-100">
+                        <span class="text-xs font-bold text-emerald-700 block mb-1">今日推薦食譜</span>
+                        <a href="https://www.google.com/search?q=${encodeURIComponent(health.recipeName + ' 食譜')}" target="_blank" class="text-xs text-emerald-600 hover:underline flex items-center font-medium">${health.recipeName} <i data-lucide="external-link" class="w-3 h-3 ml-1"></i></a>
+                        <p class="text-xs text-slate-500 mt-1">${health.recipeDesc || ''}</p>
+                    </div>
+                `;
+            }
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+
+        // --- Saving & Notes ---
+
+        function toggleBookmark(articleId) {
+            const article = state.data?.news?.find(a => a.id === articleId) || state.savedArticles.find(a => a.id === articleId);
+            if (!article) return;
+            
+            const existingIndex = state.savedArticles.findIndex(a => a.id === articleId);
+            if (existingIndex >= 0) state.savedArticles.splice(existingIndex, 1);
+            else state.savedArticles.push(article);
+
+            localStorage.setItem('tony_saved_articles', JSON.stringify(state.savedArticles));
+            updateSavedBadge();
+            if (state.viewMode === 'saved' && state.savedTab === 'articles') renderSavedView();
+            else if (state.viewMode === 'feed') renderNewsFeed();
+        }
+
+        function saveNote(content, source) {
+            const note = {
+                id: 'note-' + Date.now(),
+                content: content,
+                date: new Date().toLocaleString(),
+                source: source // 'Chat' or 'Strategy'
+            };
+            state.savedNotes.unshift(note);
+            localStorage.setItem('tony_saved_notes', JSON.stringify(state.savedNotes));
+            updateSavedBadge();
+            alert("已儲存至筆記！");
+        }
+
+        function updateSavedBadge() {
+            const count = state.savedArticles.length + state.savedNotes.length;
+            dom.savedCountBadge.textContent = count;
+            dom.savedCountBadge.classList.toggle('hidden', count === 0);
+        }
+
+        function switchView(mode) {
+            state.viewMode = mode;
+            const btnIcon = dom.btnShowSaved.querySelector('svg') || dom.btnShowSaved.querySelector('i');
+            const btnText = dom.btnShowSaved.querySelector('.btn-text');
+
+            if (mode === 'saved') {
+                dom.quoteContainer.classList.add('hidden');
+                dom.savedTabs.classList.remove('hidden');
+                dom.mainTitle.innerHTML = `<i data-lucide="bookmark" class="w-6 h-6 mr-2 text-sky-600"></i> 我的收藏與筆記`;
+                
+                // Update Button Visuals (Back to Home)
+                if(btnIcon) btnIcon.setAttribute('data-lucide', 'arrow-left');
+                if(btnText) btnText.textContent = '返回首頁';
+                // Dark mode style for button
+                dom.btnShowSaved.classList.remove('text-slate-300', 'border-slate-700');
+                dom.btnShowSaved.classList.add('bg-white', 'text-slate-900', 'border-white');
+                
+                renderSavedView();
+            } else {
+                dom.quoteContainer.classList.remove('hidden');
+                dom.savedTabs.classList.add('hidden');
+                dom.mainTitle.innerHTML = `<i data-lucide="book-open" class="w-6 h-6 mr-2 text-sky-600"></i> 今日重點摘要 (15篇)`;
+
+                // Update Button Visuals (Go to Saved)
+                if(btnIcon) btnIcon.setAttribute('data-lucide', 'bookmark');
+                if(btnText) btnText.textContent = '我的收藏與筆記';
+                
+                // Reset to dark mode style
+                dom.btnShowSaved.classList.remove('bg-white', 'text-slate-900', 'border-white');
+                dom.btnShowSaved.classList.add('text-slate-300', 'border-slate-700');
+
+                renderNewsFeed();
+            }
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+
+        function renderSavedView() {
+            dom.feedContainer.innerHTML = '';
+            if (state.savedTab === 'articles') {
+                if (state.savedArticles.length === 0) {
+                    dom.feedContainer.innerHTML = `<div class="text-center py-10 text-slate-500">目前沒有收藏的文章</div>`;
+                    return;
+                }
+                renderArticleList(state.savedArticles, dom.feedContainer);
+            } else {
+                if (state.savedNotes.length === 0) {
+                    dom.feedContainer.innerHTML = `<div class="text-center py-10 text-slate-500">目前沒有儲存的筆記</div>`;
+                    return;
+                }
+                state.savedNotes.forEach(note => {
+                    const html = `
+                        <div class="bg-yellow-50 border border-yellow-100 p-4 rounded-xl mb-4 shadow-sm relative group">
+                            <div class="flex justify-between items-start mb-2">
+                                <span class="text-xs font-bold text-yellow-700 bg-yellow-100 px-2 py-0.5 rounded uppercase">${note.source} Note</span>
+                                <div class="flex items-center space-x-2">
+                                    <span class="text-xs text-yellow-600">${note.date}</span>
+                                    <button class="text-yellow-400 hover:text-red-500" onclick="deleteNote('${note.id}')"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                                </div>
+                            </div>
+                            <div class="text-sm text-slate-700 leading-relaxed ai-response-content">${note.content}</div>
+                        </div>
+                    `;
+                    dom.feedContainer.insertAdjacentHTML('beforeend', html);
+                });
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+            }
+        }
+
+        // Exposed for inline onclick
+        window.deleteNote = function(id) {
+            if(!confirm('確定刪除此筆記？')) return;
+            state.savedNotes = state.savedNotes.filter(n => n.id !== id);
+            localStorage.setItem('tony_saved_notes', JSON.stringify(state.savedNotes));
+            updateSavedBadge();
+            renderSavedView();
+        };
+
+        // --- Helpers ---
+        function renderEmptyState() {
+            dom.feedContainer.innerHTML = `
+                <div class="text-center py-20 bg-white rounded-xl border border-dashed border-slate-300">
+                    <p class="text-slate-500 mb-4">尚未載入內容</p>
+                    <button onclick="toggleModal(true)" class="text-sky-600 font-medium hover:underline">請先設定 API Key</button>
+                </div>
+            `;
+        }
+        function renderSkeleton() {
+            dom.feedContainer.innerHTML = `<div class="bg-blue-50 text-blue-700 p-4 rounded-lg mb-6 flex items-center animate-pulse border border-blue-100"><i data-lucide="loader" class="w-5 h-5 mr-3 loading-spin"></i><span>AI 正在深入分析全球趨勢...</span></div>`;
+        }
+        function getCredibilityClass(rating) {
+            return rating === 'High' ? 'text-green-600 bg-green-50 border-green-200' : 'text-blue-600 bg-blue-50 border-blue-200';
+        }
+        function toggleModal(show) {
+            dom.apiKeyModal.classList.toggle('hidden', !show);
+        }
+        function updateRefreshButtonState() {
+            const icon = dom.btnRefresh.querySelector('svg') || dom.btnRefresh.querySelector('i');
+            if (state.loading) {
+                dom.btnRefresh.disabled = true;
+                icon?.classList.add('loading-spin');
+                dom.refreshText.textContent = 'Analyzing...';
+            } else {
+                dom.btnRefresh.disabled = !state.apiKey;
+                icon?.classList.remove('loading-spin');
+                dom.refreshText.textContent = 'Refresh';
+            }
+        }
+        // Export to Word (simplified for brevity, logic same as before)
+        function exportToWord(articleId) {
+            let article = state.data?.news?.find(a => a.id === articleId) || state.savedArticles.find(a => a.id === articleId);
+            if (!article) return;
+            const content = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'><title>${article.title}</title></head><body><h1>${article.title}</h1><p>Source: ${article.source}</p><hr/><h3>AI Summary</h3><p>${article.summary}</p><h3>Insight</h3><p>${article.insight}</p></body></html>`;
+            const blob = new Blob(['\ufeff', content], { type: 'application/msword' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `Brief_${article.id}.doc`;
+            link.click();
+        }
+
+        // --- AI Logic (Advice & Chat) ---
+        async function fetchStrategyAdvice(title, summary, btn) {
+            const prompt = `Context: News "${title}". Summary: "${summary}". Provide 3 actionable strategic advice for a CEO in Traditional Chinese HTML list.`;
+            const originalHtml = btn.innerHTML;
+            btn.innerHTML = `<i data-lucide="loader" class="w-3 h-3 animate-spin mr-1"></i> 分析中...`;
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+            btn.disabled = true;
+            
+            try {
+                const response = await fetch(`${API_URL}?key=${state.apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                });
+                const data = await response.json();
+                const html = data.candidates[0].content.parts[0].text;
+                
+                const div = document.createElement('div');
+                div.className = 'mt-3 p-3 bg-indigo-50 rounded-lg border border-indigo-100 text-sm text-slate-700 animate-fade-in advice-block relative group';
+                div.innerHTML = `
+                    <div class="absolute top-2 right-2 action-btn-group">
+                        <button class="text-indigo-400 hover:text-indigo-600 p-1" onclick="saveNote(this.closest('.advice-block').querySelector('.advice-content').innerHTML, 'Strategy')" title="儲存建議"><i data-lucide="save" class="w-4 h-4"></i></button>
+                    </div>
+                    <h5 class="font-bold text-indigo-700 mb-2 flex items-center"><i data-lucide="lightbulb" class="w-4 h-4 mr-1"></i> 策略執行建議</h5>
+                    <div class="advice-content ai-response-content">${html}</div>
+                `;
+                btn.closest('.mt-4').appendChild(div);
+                btn.style.display = 'none';
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+            } catch (e) {
+                btn.innerHTML = originalHtml;
+                btn.disabled = false;
+                alert('分析失敗');
+            }
+        }
+
+        async function sendChatMessage(msg) {
+            const div = document.createElement('div');
+            div.className = "flex justify-end mb-3";
+            div.innerHTML = `<div class="bg-sky-600 p-3 rounded-lg rounded-tr-none text-sm text-white max-w-[85%] shadow-sm">${msg}</div>`;
+            dom.chatMessages.appendChild(div);
+            dom.chatInput.value = '';
+            
+            const loadingId = 'loading-' + Date.now();
+            const loadingDiv = document.createElement('div');
+            loadingDiv.id = loadingId;
+            loadingDiv.className = "flex mb-3";
+            loadingDiv.innerHTML = `<div class="bg-white border p-3 rounded-lg rounded-tl-none text-sm text-slate-500 shadow-sm">Thinking...</div>`;
+            dom.chatMessages.appendChild(loadingDiv);
+            dom.chatMessages.scrollTop = dom.chatMessages.scrollHeight;
+
+            let context = `You are TONY AI Assistant. News Context: `;
+            if(state.data?.news) state.data.news.forEach(n => context += `[${n.title}] `);
+            const prompt = `${context}\nUser: ${msg}\nReply in Traditional Chinese HTML (<p>,<ul>).`;
+
+            try {
+                const response = await fetch(`${API_URL}?key=${state.apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                });
+                const data = await response.json();
+                const text = data.candidates[0].content.parts[0].text;
+                
+                loadingDiv.remove();
+                const aiDiv = document.createElement('div');
+                aiDiv.className = "flex mb-3 chat-message-group group";
+                aiDiv.innerHTML = `
+                    <div class="w-6 h-6 rounded-full bg-slate-600 flex-shrink-0 flex items-center justify-center mr-2 mt-1"><i data-lucide="bot" class="w-3 h-3 text-white"></i></div>
+                    <div class="bg-white border border-slate-200 p-3 rounded-lg rounded-tl-none text-sm text-slate-700 max-w-[85%] shadow-sm ai-response-content relative pr-16">
+                        <div class="ai-text">${text}</div>
+                        <div class="absolute top-2 right-2 flex space-x-1 action-btn-group">
+                             <button onclick="copyText(this)" class="text-slate-400 hover:text-slate-600 p-1" title="複製"><i data-lucide="copy" class="w-3 h-3"></i></button>
+                             <button onclick="saveNote(this.closest('.ai-response-content').querySelector('.ai-text').innerHTML, 'Chat')" class="text-slate-400 hover:text-slate-600 p-1" title="儲存"><i data-lucide="save" class="w-3 h-3"></i></button>
+                        </div>
+                    </div>
+                `;
+                dom.chatMessages.appendChild(aiDiv);
+                dom.chatMessages.scrollTop = dom.chatMessages.scrollHeight;
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+            } catch (e) {
+                loadingDiv.innerHTML = "Error.";
+            }
+        }
+
+        window.copyText = function(btn) {
+            const text = btn.closest('.ai-response-content').querySelector('.ai-text').innerText;
+            navigator.clipboard.writeText(text);
+            alert("已複製");
+        };
+
+        // --- Event Listeners ---
+        dom.btnSettings.addEventListener('click', () => { dom.inputApiKey.value = state.apiKey; toggleModal(true); });
+        dom.btnCancelKey.addEventListener('click', () => toggleModal(false));
+        dom.btnSaveKey.addEventListener('click', () => {
+            const key = dom.inputApiKey.value.trim();
+            if (key) {
+                state.apiKey = key;
+                localStorage.setItem('tony_gemini_api_key', key);
+                toggleModal(false);
+                init(); // Re-init to fetch quote
+            }
+        });
+        dom.btnRefresh.addEventListener('click', generateDailyContent);
+        dom.btnRefreshQuote.addEventListener('click', () => {
+             dom.quoteContent.innerHTML = '<p class="text-slate-400 text-sm animate-pulse">正在擷取新金句...</p>';
+             fetchQuote();
+        });
+        
+        // Navigation: Go Home Logic
+        dom.headerLogo.addEventListener('click', () => switchView('feed'));
+
+        // Navigation: Toggle Saved View
+        dom.btnShowSaved.addEventListener('click', () => {
+            if (state.viewMode === 'feed') switchView('saved');
+            else switchView('feed');
+        });
+        
+        // Tab Switching
+        dom.tabArticles.addEventListener('click', () => {
+            state.savedTab = 'articles';
+            dom.tabArticles.className = "px-4 py-2 text-sm font-medium text-sky-600 border-b-2 border-sky-600 focus:outline-none transition-colors";
+            dom.tabNotes.className = "px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-700 focus:outline-none transition-colors";
+            renderSavedView();
+        });
+        dom.tabNotes.addEventListener('click', () => {
+            state.savedTab = 'notes';
+            dom.tabNotes.className = "px-4 py-2 text-sm font-medium text-sky-600 border-b-2 border-sky-600 focus:outline-none transition-colors";
+            dom.tabArticles.className = "px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-700 focus:outline-none transition-colors";
+            renderSavedView();
+        });
+
+        // Chat UI
+        dom.toggleChatBtn.addEventListener('click', () => {
+            dom.chatBox.classList.toggle('hidden');
+            dom.chatBox.classList.toggle('flex');
+            if(!dom.chatBox.classList.contains('hidden')) dom.chatInput.focus();
+        });
+        dom.closeChatBtn.addEventListener('click', () => { dom.chatBox.classList.add('hidden'); dom.chatBox.classList.remove('flex'); });
+        dom.chatForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (dom.chatInput.value.trim() && state.apiKey) sendChatMessage(dom.chatInput.value.trim());
+        });
+
+        // Global Clicks
+        dom.feedContainer.addEventListener('click', (e) => {
+            if (e.target.closest('.btn-toggle-insight')) {
+                const id = e.target.closest('.btn-toggle-insight').dataset.id;
+                const div = document.getElementById(`insight-${id}`);
+                div.classList.toggle('hidden');
+            }
+            if (e.target.closest('.btn-strategy-advice')) {
+                const btn = e.target.closest('.btn-strategy-advice');
+                fetchStrategyAdvice(btn.dataset.title, btn.dataset.summary, btn);
+            }
+            if (e.target.closest('.btn-export')) exportToWord(e.target.closest('.btn-export').dataset.id);
+            if (e.target.closest('.btn-bookmark')) toggleBookmark(e.target.closest('.btn-bookmark').dataset.id);
+        });
+
+        // Exposed for saveNote to work from HTML string
+        window.saveNote = saveNote;
+
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
